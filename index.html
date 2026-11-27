@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PuzzleCam | Kunal Sengar</title>
+  <meta
+    name="description"
+    content="PuzzleCam — Gesture-Controlled Photo Experience by Kunal Sengar. Frame shots with both hands, trigger a 3-second monochrome photobooth countdown, solve 3x3 puzzles with pinch gestures, and export a 3-photo strip."
+  />
+  <meta name="author" content="Kunal Sengar" />
+  <meta name="theme-color" content="#0a0a08" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%230a0a08'/%3E%3Cpath d='M14 22V14h8M42 14h8v8M50 42v8h-8M22 50h-8v-8' stroke='%23f5c518' stroke-width='4' fill='none' stroke-linecap='square'/%3E%3Crect x='23' y='23' width='18' height='18' fill='none' stroke='%23eae5d6' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23f5c518'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <main id="stage" aria-label="Interactive camera and puzzle stage">
+      <video id="webcam" playsinline autoplay muted></video>
+      <canvas id="sceneCanvas"></canvas>
+
+      <div class="viewfinder-corners" aria-hidden="true">
+        <span class="vf-corner vf-tl"></span>
+        <span class="vf-corner vf-tr"></span>
+        <span class="vf-corner vf-bl"></span>
+        <span class="vf-corner vf-br"></span>
+      </div>
+
+      <div id="shutterFlash" class="shutter-flash" aria-hidden="true"></div>
+
+      <header class="hud-top">
+        <div class="brand-group">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">PUZZLECAM</span>
+            <small>Gesture-Controlled Photo Experience</small>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <div class="status-pill" role="status" aria-live="polite">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="statusText">standby</span>
+          </div>
+          <button
+            type="button"
+            id="cameraToggleBtn"
+            class="hud-icon-btn hud-text-btn hidden"
+            aria-label="Stop camera"
+            title="Pause or resume camera stream"
+          >
+            Pause Cam
+          </button>
+          <button
+            type="button"
+            id="guideToggleBtn"
+            class="hud-icon-btn"
+            aria-label="Open gesture guide"
+            title="Gesture Controls Guide"
+          >
+            ?
+          </button>
+        </div>
+      </header>
+
+      <div id="progressBadge" class="progress-badge" aria-live="polite">
+        <div id="progressDots" class="progress-dots" aria-hidden="true">
+          <span></span><span></span><span></span>
+          <span></span><span></span><span></span>
+          <span></span><span></span><span></span>
+        </div>
+        <span id="progressText">0 / 9 pieces placed</span>
+      </div>
+
+      <div class="hud-bottom" id="hudBottom">
+        <div class="gesture-key" id="gestureKey">
+          <div class="item">
+            <span class="swatch pinch"></span>
+            <span>Both Pinches: Frame &amp; Shoot</span>
+          </div>
+          <div class="item">
+            <span class="swatch drag"></span>
+            <span>Single Pinch / Touch: Drag Piece</span>
+          </div>
+          <div class="item">
+            <span class="swatch fist"></span>
+            <span>Hold Fist: Save Solved / Reset</span>
+          </div>
+        </div>
+
+        <div class="hud-actions" id="puzzleQuickActions">
+          <button type="button" id="puzzleResetBtn" class="hud-mini-btn hidden">
+            Retake
+          </button>
+          <button type="button" id="puzzleSaveBtn" class="hud-mini-btn hud-mini-btn--ok hidden" disabled>
+            Save Photo
+          </button>
+        </div>
+      </div>
+
+      <section
+        id="introOverlay"
+        class="stage-overlay"
+        aria-labelledby="introTitle"
+      >
+        <div class="intro-card">
+          <div class="intro-top">
+            <span class="intro-eyebrow">EDITION 01 · REAL-TIME HAND TRACKING</span>
+            <span class="intro-flow">CAPTURE → PLAY → SOLVE → COLLECT</span>
+          </div>
+
+          <div class="intro-hero">
+            <h1 id="introTitle" class="intro-title">PUZZLECAM</h1>
+            <p class="intro-subtitle">Gesture-Controlled Photo Experience</p>
+            <p class="intro-desc">
+              Use your hands as a live viewfinder. Frame a portrait with both index
+              fingers, pinch both hands to trigger a 3-second monochrome photobooth
+              countdown, solve the shuffled 3&times;3 puzzle in mid-air, and print a
+              collectible 3-frame PNG strip.
+            </p>
+          </div>
+
+          <div class="intro-gestures" aria-label="Gesture controls overview">
+            <div class="gesture-step">
+              <div class="gesture-step-num">01 // FRAME</div>
+              <div class="gesture-step-title">Two-Hand Pinch</div>
+              <p class="gesture-step-copy">
+                Point both index fingers to size the capture box, then pinch both
+                hands briefly to lock and start the 3s countdown.
+              </p>
+            </div>
+            <div class="gesture-step">
+              <div class="gesture-step-num">02 // SOLVE</div>
+              <div class="gesture-step-title">Single Pinch Drag</div>
+              <p class="gesture-step-copy">
+                Pinch thumb and index over an unplaced tile (or drag by touch) to
+                snap all 9 tiles into position.
+              </p>
+            </div>
+            <div class="gesture-step">
+              <div class="gesture-step-num">03 // COLLECT</div>
+              <div class="gesture-step-title">Hold Closed Fist</div>
+              <p class="gesture-step-copy">
+                Once solved, hold a closed fist to shatter-save the print to your
+                strip — or reset an unfinished board.
+              </p>
+            </div>
+          </div>
+
+          <div class="intro-permission">
+            <span class="permission-dot" aria-hidden="true"></span>
+            <p>
+              <strong>Camera Permission:</strong> Allow webcam access when prompted.
+              MediaPipe runs 100% locally in your browser — no images or video are
+              uploaded or stored externally.
+            </p>
+          </div>
+
+          <div class="intro-cta-row">
+            <button type="button" id="startExperienceBtn" class="btn-primary">
+              Start Experience
+            </button>
+            <div class="intro-credit">
+              Designed &amp; Developed by <strong>Kunal Sengar</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="loadingOverlay"
+        class="stage-overlay hidden"
+        aria-live="polite"
+        aria-labelledby="loaderTitle"
+      >
+        <div class="loader-card">
+          <div class="loader-eyebrow" id="loaderEyebrow">INITIALIZING STUDIO</div>
+          <h2 id="loaderTitle" class="loader-heading">Preparing PuzzleCam</h2>
+          <div class="loader-text" id="loaderText">Initializing webcam…</div>
+          <div class="loader-bar" id="loaderBar"></div>
+
+          <ul class="loader-steps" id="loaderSteps">
+            <li data-step="camera"><span class="step-marker"></span>Webcam Access &amp; Stream</li>
+            <li data-step="runtime"><span class="step-marker"></span>MediaPipe Vision WASM</li>
+            <li data-step="model"><span class="step-marker"></span>HandLandmarker Model (~10 MB)</li>
+          </ul>
+
+          <p class="loader-hint" id="loaderHint">
+            Please grant camera access in your browser prompt.
+          </p>
+
+          <div class="loader-actions">
+            <button type="button" id="loaderRetry" class="loader-retry hidden">
+              Retry Connection
+            </button>
+            <button type="button" id="loaderBackBtn" class="loader-secondary hidden">
+              Back to Intro
+            </button>
+          </div>
+
+          <div class="loader-credit">PuzzleCam · Designed &amp; Developed by Kunal Sengar</div>
+        </div>
+      </section>
+
+      <section
+        id="guideModal"
+        class="stage-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guideTitle"
+      >
+        <div class="guide-card">
+          <div class="guide-head">
+            <div>
+              <div class="loader-eyebrow">STUDIO MANUAL</div>
+              <h2 id="guideTitle" class="guide-title">Gesture &amp; Touch Controls</h2>
+            </div>
+            <button type="button" id="guideCloseBtn" class="hud-icon-btn" aria-label="Close guide">
+              &times;
+            </button>
+          </div>
+
+          <div class="guide-grid">
+            <div class="guide-row">
+              <span class="guide-tag">Two-Hand Frame</span>
+              <span>Hold both hands in front of the camera so your index fingertips mark opposite corners of the rectangle.</span>
+            </div>
+            <div class="guide-row">
+              <span class="guide-tag">Both Pinch</span>
+              <span>Pinch thumb + index on both hands simultaneously for ~0.25s to freeze the frame and begin the 3-second countdown.</span>
+            </div>
+            <div class="guide-row">
+              <span class="guide-tag">Pinch &amp; Drag</span>
+              <span>Pinch over any unplaced tile to pick it up and move it to its matching slot. Touch/mouse drag also works on the board.</span>
+            </div>
+            <div class="guide-row">
+              <span class="guide-tag">Hold Fist</span>
+              <span>Hold a closed fist for ~12 frames to save a completed puzzle with shatter animation, or reset an active board.</span>
+            </div>
+            <div class="guide-row">
+              <span class="guide-tag">3-Photo Strip</span>
+              <span>Collect up to 3 solved portraits, then download the vertical photobooth strip as a high-res PNG.</span>
+            </div>
+          </div>
+
+          <div class="guide-footer">
+            <span>PuzzleCam · Designed &amp; Developed by Kunal Sengar</span>
+            <button type="button" id="guideDoneBtn" class="btn-primary btn-primary--sm">
+              Return to Stage
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="errorBanner" role="alert"></div>
+    </main>
+
+    <aside id="gallery" aria-label="Photo strip gallery">
+      <div class="gallery-head">
+        <div class="gallery-head-left">
+          <span class="gallery-title">Photo Strip</span>
+          <span class="gallery-sub">3-Frame Reel</span>
+        </div>
+        <div class="gallery-head-right">
+          <div class="gallery-slots" id="gallerySlots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="gallery-count" id="galleryCount">0 / 3</span>
+        </div>
+      </div>
+
+      <div class="strip-complete-msg" id="stripCompleteMsg" role="status">
+        Strip complete — download your PNG or reset to shoot again.
+      </div>
+
+      <div id="galleryStrip" class="gallery-strip">
+        <div class="gallery-empty" id="galleryEmpty">
+          <div class="empty-frame" aria-hidden="true">
+            <span>01</span>
+            <span>02</span>
+            <span>03</span>
+          </div>
+          <p>
+            Solved 3&times;3 puzzles print here.<br />
+            Capture &amp; solve 3 shots to finish your strip.
+          </p>
+        </div>
+      </div>
+
+      <div class="gallery-actions">
+        <button
+          type="button"
+          id="downloadStripBtn"
+          class="gallery-action-btn gallery-action-btn--primary"
+          disabled
+        >
+          Download Strip (.png)
+        </button>
+
+        <button
+          type="button"
+          id="resetAllBtn"
+          class="gallery-action-btn gallery-action-btn--danger"
+        >
+          Reset Strip
+        </button>
+
+        <div id="resetConfirmBar" class="reset-confirm-bar hidden" role="group" aria-label="Confirm strip reset">
+          <span>Clear strip &amp; board?</span>
+          <div class="reset-confirm-btns">
+            <button type="button" id="resetCancelBtn" class="confirm-btn">Cancel</button>
+            <button type="button" id="resetConfirmBtn" class="confirm-btn confirm-btn--danger">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="gallery-footer">
+        <span class="credit-label">Designed &amp; Developed by</span>
+        <span class="credit-author">Kunal Sengar</span>
+      </footer>
+    </aside>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
